@@ -120,7 +120,7 @@ class PageFaultScene(Scene):
         self.camera.background_color = BG
 
         title = Text(
-            "PAGE FAULT — ИСКЛЮЧЕНИЕ ПРОЦЕССОРА",
+            "PAGE FAULT - ИСКЛЮЧЕНИЕ ПРОЦЕССОРА",
             font="Arial", font_size=25, weight=BOLD
         ).move_to([0, 3.48, 0])
         subtitle = Text(
@@ -153,13 +153,13 @@ class PageFaultScene(Scene):
 
         # Соседние исключения вокруг Page Fault.
         rows_data = [
-            ("0x0B", "+0x0B0", "#NP — сегмент отсутствует"),
-            ("0x0C", "+0x0C0", "#SS — ошибка стека"),
-            ("0x0D", "+0x0D0", "#GP — защита"),
-            ("0x0E", "+0x0E0", "#PF — PAGE FAULT"),
+            ("0x0B", "+0x0B0", "#NP - сегмент отсутствует"),
+            ("0x0C", "+0x0C0", "#SS - ошибка стека"),
+            ("0x0D", "+0x0D0", "#GP - защита"),
+            ("0x0E", "+0x0E0", "#PF - PAGE FAULT"),
             ("0x0F", "+0x0F0", "зарезервирован"),
-            ("0x10", "+0x100", "#MF — x87 FPU"),
-            ("0x11", "+0x110", "#AC — выравнивание"),
+            ("0x10", "+0x100", "#MF - x87 FPU"),
+            ("0x11", "+0x110", "#AC - выравнивание"),
         ]
         rows = [
             idt_row(v, off, meaning, 1.42 - i * 0.47, active=(v == "0x0E"))
@@ -205,30 +205,28 @@ class PageFaultScene(Scene):
             font="Arial", font_size=14, color=MUTED, weight=BOLD
         ).move_to([0, -2.52, 0])
         line1 = Text(
-            "CPU: frame + error code  →  PUSH regs  →  MOV from CR2",
+            "CPU: frame + error code  ->  PUSH regs  ->  MOV from CR2",
             font="Consolas", font_size=12, color=WHITE
         ).move_to([0, -2.95, 0])
         line2 = Text(
-            "JMP common_entry  →  CALL do_page_fault  →  RET  →  IRETQ",
+            "JMP common_entry  ->  CALL do_page_fault  ->  RET  ->  IRETQ",
             font="Consolas", font_size=12, color=WHITE
         ).move_to([0, -3.30, 0])
         self.play(Write(heading), run_time=0.35)
         self.play(Write(line1), run_time=0.55)
         self.play(Write(line2), run_time=0.55)
 
-        # Результаты обработки показываются на отдельном завершающем экране,
-        # чтобы не накладывать их на строку ассемблерной последовательности.
+        # Переход на заключительный экран без self.clear():
+        # старые элементы уходят одновременно с появлением новых.
         self.wait(1.0)
-        self.clear()
 
         end_title = Text(
             "ЧЕМ МОЖЕТ ЗАКОНЧИТЬСЯ PAGE FAULT?",
             font="Arial", font_size=23, weight=BOLD
         ).move_to([0, 2.65, 0])
-        self.play(Write(end_title), run_time=0.55)
         recover = outline_panel(
             "ОШИБКУ МОЖНО ИСПРАВИТЬ",
-            ["ОС загружает или отображает страницу", "IRETQ → повтор проблемной MOV"],
+            ["ОС загружает или отображает страницу", "IRETQ -> повтор проблемной MOV"],
             [-3.0, 0.45, 0], 5.4, 2.0,
             color=GREEN, title_size=15, body_size=12
         )
@@ -238,8 +236,24 @@ class PageFaultScene(Scene):
             [3.0, 0.45, 0], 5.4, 2.0,
             color=RED, title_size=15, body_size=12
         )
-        show_panel(self, recover)
-        show_panel(self, fatal)
+
+        # Не возникает пустого чёрного кадра между двумя частями сцены.
+        old_objects = list(self.mobjects)
+        self.play(
+            *[FadeOut(mob) for mob in old_objects],
+            Write(end_title),
+            Create(recover[0]),
+            Create(fatal[0]),
+            run_time=0.65,
+        )
+        self.play(
+            Write(recover[1]),
+            Write(recover[2]),
+            Write(fatal[1]),
+            Write(fatal[2]),
+            run_time=0.7,
+        )
+
         footer = Text(
             "Page Fault не всегда означает аварийное завершение программы.",
             font="Arial", font_size=14, color=MUTED
