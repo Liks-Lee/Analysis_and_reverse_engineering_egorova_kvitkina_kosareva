@@ -1,7 +1,7 @@
 from manim import *
 
 # Единый однотонный фон. Никаких фоновых прямоугольников и FadeIn/FadeOut.
-BG = "#0F1720"
+BG = "#000000"
 WHITE = "#E5E7EB"
 MUTED = "#AAB7C4"
 BLUE = "#60A5FA"
