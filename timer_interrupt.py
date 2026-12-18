@@ -1,6 +1,6 @@
 from manim import *
 
-# Единый однотонный фон. Никаких фоновых прямоугольников и FadeIn/FadeOut.
+# Единый однотонный фон и исходный стиль контурных панелей.
 BG = "#000000"
 WHITE = "#E5E7EB"
 MUTED = "#AAB7C4"
@@ -12,7 +12,7 @@ PURPLE = "#A78BFA"
 
 
 def outline_panel(title, lines, center, width, height, color=BLUE,
-                  title_size=16, body_size=12):
+                  title_size=16, body_size=12, code=False):
     """Прозрачная панель: фон остаётся тем же, что и фон всего кадра."""
     box = RoundedRectangle(
         width=width,
@@ -36,7 +36,17 @@ def outline_panel(title, lines, center, width, height, color=BLUE,
         for line in lines
     ]).arrange(DOWN, aligned_edge=ORIGIN, buff=0.08)
 
-    body.move_to(box.get_center() + DOWN * 0.15)
+    if heading.width > width - 0.22:
+        heading.scale_to_fit_width(width - 0.22)
+    if code:
+        body.arrange(DOWN, aligned_edge=LEFT, buff=0.075)
+    if body.width > width - 0.28:
+        body.scale_to_fit_width(width - 0.28)
+    if body.height > height - 0.63:
+        body.scale_to_fit_height(height - 0.63)
+    body.move_to(box.get_center() + DOWN * 0.17)
+    if code:
+        body.align_to(box, LEFT).shift(RIGHT * 0.18)
     return VGroup(box, heading, body)
 
 
@@ -69,6 +79,8 @@ def idt_row(vector, offset, meaning, y, active=False):
     off.move_to([-0.72, y, 0])
 
     label = Text(meaning, font="Arial", font_size=12, color=WHITE)
+    if label.width > 2.20:
+        label.scale_to_fit_width(2.20)
     label.move_to([0.88, y, 0])
 
     return VGroup(rect, v, off, label)
@@ -87,10 +99,12 @@ def show_row(scene, item, speed=0.20):
 
 def add_table_header(scene, title_text):
     title = Text(title_text, font="Arial", font_size=20, weight=BOLD)
+    if title.width > 4.75:
+        title.scale_to_fit_width(4.75)
     title.move_to([-0.25, 2.28, 0])
     columns = VGroup(
         Text("ВЕКТОР", font="Arial", font_size=10, color=MUTED),
-        Text("СМЕЩЕНИЕ", font="Arial", font_size=10, color=MUTED),
+        Text("ОТ IDTR.base", font="Arial", font_size=10, color=MUTED),
         Text("СОБЫТИЕ", font="Arial", font_size=10, color=MUTED),
     )
     columns[0].move_to([-2.15, 1.83, 0])
@@ -115,6 +129,17 @@ def show_code_line(scene, heading_text, code_text, y_title=-2.65,
     return heading, code
 
 
+def show_code_step(scene, code_panel, lines, context_panel, explanation, color=ORANGE):
+    """Синхронно выделить строки листинга и соответствующие изменения."""
+    code = VGroup(*[code_panel[2][i] for i in lines])
+    info = VGroup(*[context_panel[2][i] for i in explanation])
+    code_mark = SurroundingRectangle(code, color=color, buff=0.07, stroke_width=2)
+    info_mark = SurroundingRectangle(info, color=color, buff=0.07, stroke_width=2)
+    scene.play(Create(code_mark), Create(info_mark), run_time=0.35)
+    scene.wait(2.0)
+    scene.play(Uncreate(code_mark), Uncreate(info_mark), run_time=0.25)
+
+
 class TimerInterruptScene(Scene):
     def construct(self):
         self.camera.background_color = BG
@@ -124,15 +149,15 @@ class TimerInterruptScene(Scene):
             font="Arial", font_size=25, weight=BOLD
         ).move_to([0, 3.48, 0])
         subtitle = Text(
-            "Linux x86-64 · Local APIC Timer · vector 0xEC",
+            "x86-64 · Local APIC Timer · vector 0xEC (пример)",
             font="Arial", font_size=14, color=MUTED
         ).move_to([0, 3.05, 0])
         self.play(Write(title), Write(subtitle), run_time=0.8)
 
         cpu = outline_panel(
             "CPU",
-            ["IDTR", "RIP / CS / RFLAGS"],
-            [-4.95, 1.02, 0], 3.25, 1.22,
+            ["mov eax, 1  ; выполнена", "add eax, 2  ; следующая", "RIP = 0x00401005; IF=1"],
+            [-4.95, 1.02, 0], 3.25, 1.48,
             color=BLUE, title_size=17, body_size=12
         )
         timer = outline_panel(
@@ -142,6 +167,7 @@ class TimerInterruptScene(Scene):
             color=ORANGE, title_size=15, body_size=11
         )
         show_panel(self, cpu)
+        self.play(Indicate(cpu[2][0], color=BLUE))
         show_panel(self, timer)
 
         source_arrow = Arrow(
@@ -150,7 +176,7 @@ class TimerInterruptScene(Scene):
         )
         self.play(GrowArrow(source_arrow), run_time=0.55)
 
-        add_table_header(self, "СТАКАН АДРЕСОВ — IDT")
+        add_table_header(self, "ТАБЛИЦА ДЕСКРИПТОРОВ ПРЕРЫВАНИЙ (IDT)")
 
         # Соседние векторы показаны кратко. 0xED/0xEE зависят от Hyper-V.
         rows_data = [
@@ -177,14 +203,14 @@ class TimerInterruptScene(Scene):
 
         address = outline_panel(
             "АДРЕС ЗАПИСИ IDT",
-            ["IDTR.base + 0xEC × 16", "= IDTR.base + 0xEC0"],
+            ["IDTR.base + 0xEC × 16", "= IDTR.base + 0xEC0", "= 0xFFFFFFFF82000EC0"],
             [4.85, 1.05, 0], 3.25, 1.32,
             color=GREEN, title_size=15, body_size=11
         )
         handler = outline_panel(
             "ТОЧКА ВХОДА",
-            ["asm_sysvec_apic_timer", "общая подготовка контекста", "CALL timer handler"],
-            [4.85, -0.85, 0], 3.25, 1.48,
+            ["offset (части 32:16:16 бит):", "FFFFFFFF:8100:3000", "RIP = 0xFFFFFFFF81003000", "timer_entry → код обработчика"],
+            [4.85, -0.85, 0], 3.25, 1.64,
             color=BLUE, title_size=15, body_size=10
         )
         show_panel(self, address)
@@ -194,18 +220,84 @@ class TimerInterruptScene(Scene):
         )
         self.play(GrowArrow(to_address), run_time=0.55)
         show_panel(self, handler)
+        to_handler = Arrow(address.get_bottom(), handler.get_top(), color=GREEN,
+                           buff=0.08, stroke_width=3)
+        self.play(GrowArrow(to_handler), run_time=0.55)
 
         neighbour_note = Text(
-            "* 0xED/0xEE — векторы Hyper-V при соответствующей конфигурации; "
-            "0xEB — уведомление Posted MSI.",
-            font="Arial", font_size=10, color=MUTED
+            "IDTR.base = 0xFFFFFFFF82000000 (условно) · 16 байт на запись · 0xEC = 236",
+            font="Arial", font_size=13, color=MUTED
         ).move_to([0, -2.08, 0])
         self.play(Write(neighbour_note), run_time=0.45)
-
         show_code_line(
-            self,
-            "ПОСЛЕДОВАТЕЛЬНОСТЬ ОБРАБОТКИ ПРЕРЫВАНИЯ",
-            "PUSH regs  →  MOV args  →  JMP common_entry  →  CALL handler  →  RET  →  IRETQ",
-            y_title=-2.72, y_code=-3.35, font_size=12
+            self, "АДРЕС ЗАПИСИ IDT, НЕ АДРЕС КОДА",
+            "0xFFFFFFFF82000000 + 236 × 16 = 0xFFFFFFFF82000EC0",
+            y_title=-2.65, y_code=-3.15, font_size=14
         )
+        self.play(Indicate(handler[2][2], color=GREEN))
         self.wait(2)
+
+        # Код именно по адресу, полученному из дескриптора IDT.
+        # PUSH_GPRS: push rax, rbx, rcx, rdx, rsi, rdi, rbp,
+        # затем push r8 .. r15 (каждый PUSH — отдельная инструкция).
+        # POP_GPRS: строго обратный порядок; R12 сохраняется вызываемой
+        # функцией (System V AMD64). Пропущены детали входа реального ядра.
+        # При CPL3->CPL0, IST=0 CPU выбирает стек TSS.RSP0,
+        # interrupt gate сбрасывает IF; IRETQ восстанавливает контекст.
+        listing = outline_panel(
+            "КОД ПО АДРЕСУ 0xFFFFFFFF81003000",
+            ["timer_entry:", "PUSH_GPRS", "mov r12, rsp",
+             "and rsp, -16", "cld", "call timer_tick",
+             "mov rsp, r12", "POP_GPRS", "iretq"],
+            [-3.45, -0.05, 0], 5.8, 5.0,
+            color=BLUE, title_size=15, body_size=17, code=True
+        )
+        context = outline_panel(
+            "ЧТО ПРОИСХОДИТ ПРИ ВЫПОЛНЕНИИ",
+            ["CPL3 → CPL0; стек TSS.RSP0; IF=0.",
+             "CPU: SS, RSP, RFLAGS, CS, RIP; без error code.",
+             "PUSH_GPRS: сохранены 15 регистров.",
+             "R12 хранит RSP; выравнивание, DF=0.",
+             "timer_tick: учёт времени, таймеры, EOI.",
+             "RET → продолжение обработчика.",
+             "POP_GPRS восстанавливает EAX=1.",
+             "IRETQ: восстановлены RIP и RFLAGS."],
+            [3.45, -0.05, 0], 5.8, 5.0,
+            color=ORANGE, title_size=15, body_size=15
+        )
+        old_objects = [mob for mob in self.mobjects if mob is not title and mob is not subtitle]
+        self.play(*[FadeOut(mob) for mob in old_objects],
+                  Create(listing[0]), run_time=0.65)
+        self.play(Write(listing[1]), Write(listing[2]), run_time=0.9)
+        show_panel(self, context)
+        link = Arrow(listing.get_right(), context.get_left(), color=BLUE, buff=0.08)
+        self.play(GrowArrow(link), run_time=0.45)
+        model = Text(
+            "Учебный листинг x86-64: прерывание из user mode, условные адреса и функции ОС.",
+            font="Arial", font_size=12, color=MUTED
+        ).move_to([0, -3.22, 0])
+        self.play(Write(model), run_time=0.4)
+        show_code_step(self, listing, [1], context, [0, 1, 2])
+        show_code_step(self, listing, [2, 3, 4, 5, 6], context, [3, 4, 5])
+        show_code_step(self, listing, [7, 8], context, [6, 7], color=GREEN)
+
+        # Связываем IRETQ с той самой программой с первого кадра.
+        resumed = outline_panel(
+            "ПРОДОЛЖЕНИЕ ПРОГРАММЫ",
+            ["00401000   mov eax, 1   (уже выполнена)",
+             "00401005   add eax, 2   (EAX = 3)",
+             "RIP → 0x00401008"],
+            [0, -0.2, 0], 8.0, 2.4, color=GREEN,
+            title_size=20, body_size=16, code=True
+        )
+        conclusion = Text(
+            "IRETQ → сохранённый RIP 0x00401005; MOV не повторяется (без смены задачи).",
+            font="Arial", font_size=14, color=MUTED
+        ).move_to([0, -2.2, 0])
+        self.play(Indicate(listing[2][-1], color=GREEN))
+        old_objects = [mob for mob in self.mobjects if mob is not title and mob is not subtitle]
+        self.play(*[FadeOut(mob) for mob in old_objects],
+                  Create(resumed[0]), run_time=0.65)
+        self.play(Write(resumed[1]), Write(resumed[2]), Write(conclusion), run_time=0.8)
+        self.play(Indicate(resumed[2][1], color=GREEN))
+        self.wait(3)
