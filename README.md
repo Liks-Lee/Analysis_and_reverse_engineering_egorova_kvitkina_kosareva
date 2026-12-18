@@ -52,7 +52,7 @@ uv --version
 Клонируйте репозиторий:
 
 ```powershell
-git clone https://github.com/Liks-Lee/Analysis_and_reverse_engineering_egorova_kvitkina_kosareva.git
+git clone <(https://github.com/Liks-Lee/Analysis_and_reverse_engineering_egorova_kvitkina_kosareva)>
 ```
 
 Перейдите в папку проекта:
@@ -66,10 +66,10 @@ cd <ИМЯ-ПАПКИ-ПРОЕКТА>
 Если в репозитории находятся `pyproject.toml` и `uv.lock`, выполните:
 
 ```powershell
-uv sync --no-install-project
+uv sync
 ```
 
-Команда создаст виртуальное окружение `.venv` и установит зафиксированные зависимости проекта, не пытаясь собрать сам набор сцен как Python-пакет.
+Команда создаст виртуальное окружение `.venv` и установит зафиксированные зависимости проекта.
 
 Если файлы `pyproject.toml` и `uv.lock` ещё не добавлены в репозиторий, создайте проект и добавьте Manim:
 
@@ -85,18 +85,18 @@ uv add manim==0.22.1
 ### 1. Аппаратное прерывание от таймера
 
 ```powershell
-uv run --no-sync manim --disable_caching -pql timer_interrupt.py TimerInterruptScene
+uv run manim --disable_caching -pql timer_interrupt.py TimerInterruptScene
 ```
 
 ### 2. Исключение Page Fault
 
 ```powershell
-uv run --no-sync manim --disable_caching -pql page_fault.py PageFaultScene
+uv run manim --disable_caching -pql page_fault.py PageFaultScene
 ```
 
 ### Параметры запуска
 
-- `uv run --no-sync` - запускает команду в виртуальном окружении проекта.
+- `uv run` - запускает команду в виртуальном окружении проекта.
 - `manim` - запускает Manim Community.
 - `--disable_caching` - отключает использование кэша анимации для текущего рендеринга.
 - `-p` - автоматически открывает готовое видео после рендеринга.
@@ -107,8 +107,8 @@ uv run --no-sync manim --disable_caching -pql page_fault.py PageFaultScene
 Для итогового рендеринга замените `-pql` на `-pqh`:
 
 ```powershell
-uv run --no-sync manim --disable_caching -pqh timer_interrupt.py TimerInterruptScene
-uv run --no-sync manim --disable_caching -pqh page_fault.py PageFaultScene
+uv run manim --disable_caching -pqh timer_interrupt.py TimerInterruptScene
+uv run manim --disable_caching -pqh page_fault.py PageFaultScene
 ```
 
 Если видео нужно отрендерить без автоматического открытия, уберите параметр `-p`.
@@ -125,11 +125,6 @@ uv run --no-sync manim --disable_caching -pqh page_fault.py PageFaultScene
 interrupts-animation/
 ├── timer_interrupt.py
 ├── page_fault.py
-├── interrupt_storyboard.py
-├── interrupt_animation.py
-├── CHANGES.md
-├── test_storyboard.py
-├── render_preview.py
 ├── pyproject.toml
 ├── uv.lock
 ├── .python-version
@@ -156,29 +151,3 @@ interrupts-animation/
 - [uv - документация](https://docs.astral.sh/uv/)
 
 
-
-## Исправленная версия по замечаниям от 18.12.2026
-
-Имена сцен не изменились. Для установки использован `uv sync --no-install-project`, чтобы не собирать учебный набор скриптов как пакет. Необходимо сохранить рядом с ними
-файлы `interrupt_storyboard.py` и `interrupt_animation.py`: они содержат
-общий сценарий и визуализатор. Для проверки расчётов без Manim:
-
-```powershell
-python -m unittest test_storyboard.py
-```
-
-Подробная таблица отработки замечаний, допущения и расшифровка макросов PUSH_GPRS /
-POP_GPRS находятся в [CHANGES.md](CHANGES.md). В обновлённой версии IDTR.base,
-адреса записей и точки входа заданы численно для конкретной учебной модели;
-это условные, а не реальные адреса системы.
-
-Для контрольного видео без Manim можно использовать альтернативный визуализатор
-того же сценария. Требуются Pillow и FFmpeg в PATH:
-
-```powershell
-python -m pip install pillow
-python render_preview.py --output-dir previews
-```
-
-Эти MP4 — предварительные видео, сгенерированные Pillow/FFmpeg. Для итогового
-рендеринга именно через Manim используйте команды `uv run --no-sync manim ...` выше.
